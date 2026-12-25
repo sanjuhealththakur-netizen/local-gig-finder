@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn(){ return request.auth != null; }
+  function isOwner(uid){ return signedIn() && request.auth.uid == uid; }
+  function isAdmin(){ return signedIn() && request.auth.token.admin == true; }
+
+  match /users/{uid} {
+   allow read: if isOwner(uid) || isAdmin();
+   allow create: if isOwner(uid);
+   allow update: if isOwner(uid) && !request.resource.data.keys().hasAny(['role','isAdmin','verified']);
+   allow delete: if isAdmin();
+  }
+  match /workers/{uid} {
+   allow read: if true;
+   allow create: if isOwner(uid);
+   allow update: if isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verificationStatus','verifiedAt','isAdmin']);
+   allow delete: if isOwner(uid) || isAdmin();
+  }
+  match /services/{id} { allow read: if true; allow write: if isAdmin(); }
+  match /bookings/{id} {
+   allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
+   allow read: if signedIn() && (resource.data.customerId == request.auth.uid || resource.data.workerId == request.auth.uid || isAdmin());
+   allow update: if signedIn() && (resource.data.customerId == request.auth.uid || resource.data.workerId == request.auth.uid || isAdmin());
+   allow delete: if isAdmin();
+  }
+  match /reviews/{id} {
+   allow read: if true;
+   allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
+   allow update, delete: if isAdmin();
+  }
+  match /payments/{id} {
+   allow read: if signedIn() && (resource.data.customerId == request.auth.uid || isAdmin());
+   allow write: if false; // server-only
+  }
+  match /chats/{chatId}/messages/{messageId} {
+   allow read, create: if signedIn();
+   allow update, delete: if false;
+  }
+  match /worker_locations/{uid} {
+   allow read: if signedIn();
+   allow write: if isOwner(uid);
+  }
+ }
+}

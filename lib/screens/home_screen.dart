@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
+import '../services/worker_service.dart';
+import 'phone_login_screen.dart';
+import 'worker_detail_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+  @override State<HomeScreen> createState() => _HomeScreenState();
+}
+class _HomeScreenState extends State<HomeScreen> {
+  String language = 'नेपाली';
+  final categories = const [
+    ('🔌', 'इलेक्ट्रिसियन', 'Electrician'),
+    ('🚰', 'प्लम्बर', 'Plumber'),
+    ('🧱', 'मिस्त्री', 'Mason'),
+    ('🎨', 'पेन्टर', 'Painter'),
+    ('🪚', 'कार्पेन्टर', 'Carpenter'),
+    ('🧹', 'घर सफाइ', 'Cleaning'),
+  ];
+  @override Widget build(BuildContext context) {
+    final nepali = language == 'नेपाली';
+    return Scaffold(
+      appBar: AppBar(title: const Text('Local Gig Finder'), actions: [
+        DropdownButton<String>(value: language, underline: const SizedBox(),
+          items: const [DropdownMenuItem(value:'नेपाली',child:Text('नेपाली')), DropdownMenuItem(value:'English',child:Text('English'))],
+          onChanged: (v) => setState(() => language = v!)),
+        IconButton(icon: const Icon(Icons.account_circle_outlined), onPressed: () =>
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneLoginScreen()))),
+      ]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(nepali ? 'तपाईंलाई कस्तो सेवा चाहिन्छ?' : 'What service do you need?',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        TextField(decoration: InputDecoration(
+          hintText: nepali ? 'सेवा वा कामदार खोज्नुहोस्' : 'Search services or workers',
+          prefixIcon: const Icon(Icons.search), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
+        const SizedBox(height: 22),
+        Text(nepali ? 'सेवाका प्रकार' : 'Service categories', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 3,
+          childAspectRatio: 1.12, children: categories.map((c) => Card(child: InkWell(
+            borderRadius: BorderRadius.circular(12), onTap: () {},
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(c.$1, style: const TextStyle(fontSize: 28)),
+              const SizedBox(height: 6), Text(nepali ? c.$2 : c.$3, textAlign: TextAlign.center),
+            ]))))).toList()),
+        const SizedBox(height: 20),
+        Row(children: [Expanded(child: Text(nepali ? 'नजिकका कामदार' : 'Nearby workers',
+          style: Theme.of(context).textTheme.titleLarge)), IconButton(onPressed: _requestLocation, icon: const Icon(Icons.my_location))]),
+        StreamBuilder<List<Map<String,dynamic>>>(stream: WorkerService().availableWorkers(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) return const Center(child:CircularProgressIndicator());
+            final workers = snapshot.data ?? [];
+            if (workers.isEmpty) return Text(nepali ? 'अहिले कामदार देखिएनन्। पछि फेरि प्रयास गर्नुहोस्।' : 'No workers listed yet. Please check back soon.');
+            return Column(children: workers.map((w) => Card(child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.handyman)),
+              title: Text(w['displayName'] ?? 'Service provider'),
+              subtitle: Text('${w['primarySkill'] ?? 'General'} • ${w['verificationStatus'] ?? 'pending'}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WorkerDetailScreen(worker: w))),
+            ))).toList());
+          }),
+        const SizedBox(height: 18),
+        FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneLoginScreen())),
+          icon: const Icon(Icons.login), label: Text(nepali ? 'फोन नम्बरबाट लगइन' : 'Sign in with phone')),
+      ]),
+    );
+  }
+  Future<void> _requestLocation() async {
+    try { await WorkerService().requestLocationPermission(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location permission checked'))); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
+  }
+}
