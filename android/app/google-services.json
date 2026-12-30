@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "156740219664",
+    "project_id": "local-gig-finder-e0408",
+    "storage_bucket": "local-gig-finder-e0408.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:156740219664:android:80809a6120da79acf76b95",
+        "android_client_info": {
+          "package_name": "com.example.local_gig_finder"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaBVVrsW0r5BCY_j_ol4VNOJ0ekaydVFE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:156740219664:android:048578f707f3fdb7f76b95",
+        "android_client_info": {
+          "package_name": "com.localgigfinder.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaBVVrsW0r5BCY_j_ol4VNOJ0ekaydVFE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

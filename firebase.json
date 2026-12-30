@@ -1,5 +1,1 @@
-{
-  "firestore": {"rules": "firestore.rules"},
-  "storage": {"rules": "storage.rules"},
-  "functions": {"source": "functions"}
-}
+{"firestore":{"rules":"firestore.rules"},"storage":{"rules":"storage.rules"},"functions":{"source":"functions"},"flutter":{"platforms":{"android":{"default":{"projectId":"local-gig-finder-e0408","appId":"1:156740219664:android:80809a6120da79acf76b95","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"local-gig-finder-e0408","configurations":{"android":"1:156740219664:android:80809a6120da79acf76b95"}}}}}}

@@ -1,0 +1,177 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+import '../services/worker_service.dart';
+import '../widgets/current_location_card.dart';
+import 'role_selection_screen.dart';
+
+class SeekerDashboard extends StatefulWidget {
+  const SeekerDashboard({super.key});
+
+  @override
+  State<SeekerDashboard> createState() => _SeekerDashboardState();
+}
+
+class _SeekerDashboardState extends State<SeekerDashboard> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _logout() async {
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const RoleSelectionScreen(),
+      ),
+      (route) => false,
+    );
+  }
+
+  void _showWorker(Map<String, dynamic> worker) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(
+          (worker['displayName'] ?? 'सेवा प्रदायक').toString(),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('सीप: ${worker['primarySkill'] ?? 'उल्लेख छैन'}'),
+            Text('स्थान: ${worker['city'] ?? 'उल्लेख छैन'}'),
+            Text('फोन: ${worker['phone'] ?? 'उपलब्ध छैन'}'),
+            Text('अनुभव: ${worker['experienceYears'] ?? 'उल्लेख छैन'}'),
+            Text('शुल्क: ${worker['hourlyRate'] ?? 'सम्पर्क गर्नुहोस्'}'),
+            const SizedBox(height: 8),
+            Text(
+              (worker['description'] ?? '').toString(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('बन्द गर्नुहोस्'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('सेवाग्राही Dashboard'),
+        actions: [
+          IconButton(
+            onPressed: _logout,
+            icon: const Icon(Icons.logout),
+            tooltip: 'Logout',
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          const Text(
+            'आफूलाई चाहिएको सेवा खोज्नुहोस्',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const CurrentLocationCard(),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _search,
+            decoration: const InputDecoration(
+              hintText: 'सीप, सेवा वा स्थान खोज्नुहोस्',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'उपलब्ध सेवा प्रदायकहरू',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: WorkerService().availableWorkers(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Text('Error: ${snapshot.error}');
+              }
+
+              if (!snapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(),
+                );
+              }
+
+              final query = _search.text.trim().toLowerCase();
+
+              final workers = snapshot.data!.where((worker) {
+                final name =
+                    (worker['displayName'] ?? '').toString().toLowerCase();
+                final skill =
+                    (worker['primarySkill'] ?? '').toString().toLowerCase();
+                final city = (worker['city'] ?? '').toString().toLowerCase();
+
+                return name.contains(query) ||
+                    skill.contains(query) ||
+                    city.contains(query);
+              }).toList();
+
+              if (workers.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(18),
+                  child: Text(
+                    'सेवा प्रदायक भेटिएनन्। पछि फेरि प्रयास गर्नुहोस्।',
+                    textAlign: TextAlign.center,
+                  ),
+                );
+              }
+
+              return Column(
+                children: workers.map((worker) {
+                  return Card(
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.person),
+                      ),
+                      title: Text(
+                        (worker['displayName'] ?? 'Service Provider')
+                            .toString(),
+                      ),
+                      subtitle: Text(
+                        '${worker['primarySkill'] ?? 'सीप उल्लेख छैन'}'
+                        ' • ${worker['city'] ?? 'स्थान उल्लेख छैन'}',
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios),
+                      onTap: () => _showWorker(worker),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}

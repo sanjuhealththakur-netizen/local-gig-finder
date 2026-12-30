@@ -1,6 +1,8 @@
+import {onValueWritten} from "firebase-functions/v2/database";
 import {onCall, HttpsError} from 'firebase-functions/v2/https';
 import {onDocumentCreated} from 'firebase-functions/v2/firestore';
 import {initializeApp} from 'firebase-admin/app';
+import {getMessaging} from 'firebase-admin/messaging';
 import {getFirestore, FieldValue} from 'firebase-admin/firestore';
 import {defineSecret} from 'firebase-functions/params';
 
@@ -40,11 +42,79 @@ export const confirmProviderPayment = onCall({secrets: [esewaSecret, khaltiSecre
     'Implement provider API status lookup and signature verification before enabling confirmation.');
 });
 
-export const notifyNewBooking = onDocumentCreated('bookings/{bookingId}', async (event) => {
-  const booking = event.data?.data();
-  if (!booking) return;
-  await db.collection('booking_events').add({
-    bookingId: event.params.bookingId, workerId: booking.workerId,
-    event: 'new_booking', createdAt: FieldValue.serverTimestamp()
-  });
-});
+export const notifyNewBooking = onDocumentCreated(
+  'bookings/{bookingId}',
+  async (event) => {
+    const booking = event.data?.data();
+    if (!booking) return;
+
+    const workerId = booking.workerId;
+    if (!workerId) return;
+
+    await db.collection('booking_events').add({
+      bookingId: event.params.bookingId,
+      workerId,
+      event: 'new_booking',
+      createdAt: FieldValue.serverTimestamp(),
+    });
+
+    const workerDoc = await db.collection('users').doc(workerId).get();
+    const token = workerDoc.data()?.fcmToken;
+
+    if (!token) {
+      console.log(`No FCM token found for worker: ${workerId}`);
+      return;
+    }
+
+    await getMessaging().send({
+      token,
+      notification: {
+        title: 'New Booking Received!',
+        body: `You have a new booking for ${booking.serviceName || 'your service'}.`,
+      },
+      data: {
+        bookingId: event.params.bookingId,
+        workerId: String(workerId),
+        type: 'new_booking',
+      },
+      android: {
+        priority: 'high',
+        notification: {
+          channelId: 'high_importance_channel',
+        },
+      },
+    });
+
+    console.log(`Booking notification sent to worker: ${workerId}`);
+  },
+);
+
+// Sync Realtime Database presence to Firestore worker profile.
+export const syncWorkerPresence = onValueWritten(
+  {
+    ref: '/status/{uid}',
+    instance: 'local-gig-finder-e0408-default-rtdb',
+    region: 'asia-southeast1',
+  },
+  async (event) => {
+    const uid = event.params.uid;
+    const presence = event.data.after.val();
+
+    const isOnline = presence?.state === 'online';
+
+    const workerRef = db.collection('workers').doc(uid);
+    const worker = await workerRef.get();
+
+    if (!worker.exists) {
+      console.log(`Worker profile not found: ${uid}`);
+      return;
+    }
+
+    await workerRef.update({
+      isOnline,
+      presenceUpdatedAt: FieldValue.serverTimestamp(),
+    });
+
+    console.log(`Worker ${uid} presence updated: ${isOnline}`);
+  },
+);

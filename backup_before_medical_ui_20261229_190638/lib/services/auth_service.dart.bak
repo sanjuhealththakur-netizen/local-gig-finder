@@ -1,0 +1,49 @@
+import 'package:firebase_auth/firebase_auth.dart';
+
+class AuthService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  Future<void> sendOtp({
+    required String phone,
+    required Function(String) onCodeSent,
+    required Function(PhoneAuthCredential) onAutoVerified,
+    required Function(FirebaseAuthException) onError,
+  }) async {
+    if (!phone.startsWith('+')) {
+      throw ArgumentError(
+        'Use international format, e.g. +97798XXXXXXXX',
+      );
+    }
+
+    await _auth.verifyPhoneNumber(
+      phoneNumber: phone,
+      timeout: const Duration(seconds: 60),
+      verificationCompleted: onAutoVerified,
+      verificationFailed: onError,
+      codeSent: (verificationId, forceResendingToken) {
+        onCodeSent(verificationId);
+      },
+      codeAutoRetrievalTimeout: (verificationId) {
+        onCodeSent(verificationId);
+      },
+    );
+  }
+
+  Future<UserCredential> verifyOtp(
+    String id,
+    String code,
+  ) {
+    final credential = PhoneAuthProvider.credential(
+      verificationId: id,
+      smsCode: code,
+    );
+
+    return _auth.signInWithCredential(credential);
+  }
+
+  Future<UserCredential> signInWithCredential(
+    PhoneAuthCredential credential,
+  ) {
+    return _auth.signInWithCredential(credential);
+  }
+}
