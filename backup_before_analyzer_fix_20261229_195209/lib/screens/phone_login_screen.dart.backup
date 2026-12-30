@@ -1,0 +1,197 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../services/auth_service.dart';
+import 'email_login_screen.dart';
+
+class PhoneLoginScreen extends StatefulWidget {
+  const PhoneLoginScreen({super.key});
+
+  @override
+  State<PhoneLoginScreen> createState() => _PhoneLoginScreenState();
+}
+
+class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
+  final _phoneController = TextEditingController(text: '+977');
+  final _otpController = TextEditingController();
+
+  String? verificationId;
+  bool codeSent = false;
+  bool busy = false;
+
+  final AuthService _authService = AuthService();
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _otpController.dispose();
+    super.dispose();
+  }
+
+  void showMessage(String value) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(value)),
+    );
+  }
+
+  Future<void> sendOtp() async {
+    final phone = _phoneController.text.trim();
+
+    if (!RegExp(r'^\+9779[0-9]{9}$').hasMatch(phone)) {
+      showMessage('सही नम्बर राख्नुहोस्। उदाहरण: +97798XXXXXXXX');
+      return;
+    }
+
+    setState(() => busy = true);
+
+    try {
+      await _authService.sendOtp(
+        phone: phone,
+        onCodeSent: (id) {
+          if (!mounted) return;
+          setState(() {
+            verificationId = id;
+            codeSent = true;
+          });
+          showMessage('OTP पठाइएको छ।');
+        },
+        onAutoVerified: (PhoneAuthCredential credential) async {
+          try {
+            await _authService.signInWithCredential(credential);
+            if (!mounted) return;
+            showMessage('Phone Login सफल भयो!');
+            Navigator.pop(context);
+          } catch (e) {
+            if (mounted) showMessage('Login सफल भएन।');
+          }
+        },
+        onError: (FirebaseAuthException error) {
+          if (mounted) {
+            showMessage(error.message ?? 'OTP पठाउन सकिएन।');
+          }
+        },
+      );
+    } catch (e) {
+      showMessage('Phone नम्बर जाँच गर्नुहोस्।');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> verifyOtp() async {
+    final id = verificationId;
+
+    if (id == null || _otpController.text.trim().length != 6) {
+      showMessage('6 अंकको OTP राख्नुहोस्।');
+      return;
+    }
+
+    setState(() => busy = true);
+
+    try {
+      await _authService.verifyOtp(
+        id,
+        _otpController.text.trim(),
+      );
+
+      if (!mounted) return;
+      showMessage('Phone Login सफल भयो!');
+      Navigator.pop(context);
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        showMessage(e.message ?? 'OTP मिलेन।');
+      }
+    } catch (e) {
+      if (mounted) showMessage('OTP Verify हुन सकेन।');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF176B57);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Phone OTP Login'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone number (+97798XXXXXXXX)',
+                  prefixIcon: Icon(Icons.phone),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 20),
+              if (codeSent) ...[
+                TextField(
+                  controller: _otpController,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Enter OTP',
+                    prefixIcon: Icon(Icons.password),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: busy ? null : (codeSent ? verifyOtp : sendOtp),
+                  child: busy
+                      ? const CircularProgressIndicator(
+                          color: Colors.white,
+                        )
+                      : Text(codeSent ? 'Verify OTP' : 'Send OTP'),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Row(
+                children: [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('OR'),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.email),
+                label: const Text('Login with Email'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: green,
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const EmailLoginScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

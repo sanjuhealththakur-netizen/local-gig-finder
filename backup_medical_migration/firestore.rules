@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      allow read: if request.auth != null
+                  && request.auth.uid == userId;
+
+      allow create: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.uid == userId
+                    && request.resource.data.role in ['seeker', 'provider'];
+
+      allow update: if request.auth != null
+                     && request.auth.uid == userId
+                     && request.resource.data.uid == userId
+                     && request.resource.data.role in ['seeker', 'provider']
+                     && (
+                       !('role' in resource.data)
+                       || request.resource.data.role == resource.data.role
+                     );
+
+      allow delete: if false;
+    }
+
+    match /workers/{workerId} {
+      allow read: if request.auth != null
+                  && (
+                    request.auth.uid == workerId
+                    || resource.data.isAvailable == true
+                  );
+
+      allow create: if request.auth != null
+                    && request.auth.uid == workerId
+                    && request.resource.data.uid == workerId
+                    && request.resource.data.verificationStatus == 'pending';
+
+      allow update: if request.auth != null
+                     && request.auth.uid == workerId
+                     && request.resource.data.uid == workerId
+                     && request.resource.data.verificationStatus
+                        == resource.data.verificationStatus;
+
+      allow delete: if false;
+    }
+  }
+}
